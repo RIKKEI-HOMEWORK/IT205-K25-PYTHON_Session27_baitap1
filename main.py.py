@@ -1,105 +1,114 @@
 from abc import ABC, abstractmethod
 
-class BaseProduct(ABC):
-    warehouse_name = "Amazon Logistics"
-    base_storage_fee = 5000
 
-    def __init__(self, product_code, product_name):
-        self.product_code = product_code
-        self.product_name = product_name.strip().upper()
-        self._BaseProduct__stock_quantity = 0
+class BaseAccount(ABC):
+    bank_name = "Vietcombank"
+
+    def __init__(self, account_number, owner_name, balance=0):
+        self.account_number = account_number
+        self.owner_name = owner_name.strip().upper()
+        self._BaseAccount__balance = balance
 
     @property
-    def stock_quantity(self):
-        return self._BaseProduct__stock_quantity
+    def balance(self):
+        return self._BaseAccount__balance
 
-    def _set_stock(self, quantity):
-        self._BaseProduct__stock_quantity = quantity
+    def _set_balance(self, value):
+        self._BaseAccount__balance = value
 
     @abstractmethod
-    def import_stock(self, quantity):
+    def deposit(self, amount):
         pass
 
     @abstractmethod
-    def export_stock(self, quantity):
+    def withdraw(self, amount):
         pass
 
     def __add__(self, other):
-        if not isinstance(other, BaseProduct):
+        if not isinstance(other, BaseAccount):
             return NotImplemented
-        return self.stock_quantity + other.stock_quantity
+        return self.balance + other.balance
 
     def __lt__(self, other):
-        if not isinstance(other, BaseProduct):
+        if not isinstance(other, BaseAccount):
             return NotImplemented
-        return self.stock_quantity < other.stock_quantity
+        return self.balance < other.balance
 
     @staticmethod
-    def validate_product_code(product_code):
-        return len(product_code) == 10 and product_code[0].isalpha()
+    def validate_account_number(account_number):
+        return account_number.isdigit() and len(account_number) == 10
 
     @classmethod
-    def update_warehouse_name(cls, new_name):
-        cls.warehouse_name = new_name
+    def update_bank_name(cls, new_name):
+        cls.bank_name = new_name
 
 
-class ColdStorageProduct(BaseProduct):
-    def __init__(self, product_code, product_name, required_temperature):
-        super().__init__(product_code, product_name)
-        self.required_temperature = required_temperature
+class SavingsAccount(BaseAccount):
+    def __init__(self, account_number, owner_name, interest_rate, balance=0):
+        super().__init__(account_number, owner_name, balance)
+        self.interest_rate = interest_rate
 
-    def import_stock(self, quantity):
-        self._set_stock(self.stock_quantity + quantity)
+    def deposit(self, amount):
+        self._set_balance(self.balance + amount)
 
-    def export_stock(self, quantity):
-        loss = quantity * 0.05
-        self._set_stock(self.stock_quantity - (quantity + loss))
+    def withdraw(self, amount):
+        fee = amount * 0.02
+        total = amount + fee
+        if total > self.balance:
+            raise ValueError("Insufficient balance")
+        self._set_balance(self.balance - total)
 
-    def apply_cooling_cost(self):
-        return self.stock_quantity * 3000
-
-
-class HazardousProduct(BaseProduct):
-    def __init__(self, product_code, product_name, max_safety_limit):
-        super().__init__(product_code, product_name)
-        self.max_safety_limit = max_safety_limit
-
-    def import_stock(self, quantity):
-        if self.stock_quantity + quantity > self.max_safety_limit:
-            raise ValueError("Safety limit exceeded")
-        self._set_stock(self.stock_quantity + quantity)
-
-    def export_stock(self, quantity):
-        self._set_stock(self.stock_quantity - quantity)
+    def apply_interest(self):
+        interest = self.balance * self.interest_rate
+        self._set_balance(self.balance + interest)
+        return interest
 
 
-class HybridPremiumProduct(ColdStorageProduct, HazardousProduct):
-    def __init__(self, product_code, product_name, required_temperature, max_safety_limit):
-        ColdStorageProduct.__init__(self, product_code, product_name, required_temperature)
-        self.max_safety_limit = max_safety_limit
+class CreditAccount(BaseAccount):
+    def __init__(self, account_number, owner_name, credit_limit, balance=0):
+        super().__init__(account_number, owner_name, balance)
+        self.credit_limit = credit_limit
 
-    def import_stock(self, quantity):
-        if self.stock_quantity + quantity > self.max_safety_limit:
-            raise ValueError("Safety limit exceeded")
-        self._set_stock(self.stock_quantity + quantity)
+    def deposit(self, amount):
+        self._set_balance(self.balance + amount)
 
-
-class FedExCarrier:
-    def ship_package(self, product, quantity):
-        product.export_stock(quantity)
+    def withdraw(self, amount):
+        if self.balance - amount < -self.credit_limit:
+            raise ValueError("Vượt quá hạn mức thấu chi cho phép")
+        self._set_balance(self.balance - amount)
 
 
-class DHLCarrier:
-    def ship_package(self, product, quantity):
-        product.export_stock(quantity)
+class DigitalPremiumMixin:
+    def cashback_reward(self, amount):
+        if amount > 5_000_000:
+            reward = amount * 0.01
+            self.deposit(reward)
+            return reward
+        return 0
 
 
-def dispatch_to_carrier(carrier_agent, product, quantity):
+class HybridAccount(SavingsAccount, DigitalPremiumMixin):
+    pass
+
+
+class VNPayGateway:
+    def execute_pay(self, account, amount):
+        account.withdraw(amount)
+        print(f"VNPay paid {amount:,} VND")
+
+
+class ViettelMoneyGateway:
+    def execute_pay(self, account, amount):
+        account.withdraw(amount)
+        print(f"Viettel Money paid {amount:,} VND")
+
+
+def process_payment(payment_gateway, account, amount):
     try:
-        carrier_agent.ship_package(product, quantity)
+        payment_gateway.execute_pay(account, amount)
     except AttributeError:
-        print("Đơn vị vận chuyển không hợp lệ hoặc chưa ký kết hợp đồng kỹ thuật")
+        print("Cổng thanh toán không hợp lệ hoặc chưa được tích hợp")
 
 
 if __name__ == "__main__":
-    print("Amazon Inventory Simulator Pro")
+    print("Vietcombank Digibank Pro Simulator")
